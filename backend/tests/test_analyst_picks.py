@@ -134,3 +134,23 @@ def test_unmatched_college_picks_search_the_week_after_airing():
     from datetime import date
     days = ap._week_after(date(2026, 10, 14))
     assert len(days) == 7 and days[0].date() == date(2026, 10, 15) and days[-1].date() == date(2026, 10, 21)
+
+
+@pytest.mark.parametrize("sport,player,team,market,final", [
+    ("nfl", "Chicago Bears", "CHICAGO BEARS", "team_spread", ("BUF", "CHI")),
+    ("nfl", "Washington Commanders", None, "team_win", ("WSH", "ATL")),
+    ("cfb", "UTSA Roadrunners", None, "game_total",
+     ("UTSA Roadrunners", "North Texas Mean Green")),
+    ("cfb", "North Texas Mean Green @ UTSA Roadrunners", None, "game_total",
+     ("UTSA Roadrunners", "North Texas Mean Green")),
+])
+def test_team_picks_find_their_game(sport, player, team, market, final):
+    """Full team names, and totals saved without a team, were voided."""
+    from app.models.analyst_pick import AnalystPick
+    from app.services import analyst_picks, user_entries
+
+    row = AnalystPick(sport=sport, player=player, team=team, market=market, side="More", line=-3.0, status="pending")
+    key = analyst_picks._team_key(sport)
+    finals = {(key(final[0]), key(final[1])): (20.0, 24.0)}
+    leg = user_entries.grade_legs([analyst_picks._leg(row)], {}, finals, True)[0]
+    assert leg["status"] in ("won", "lost")

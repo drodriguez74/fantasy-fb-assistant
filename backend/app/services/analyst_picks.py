@@ -37,7 +37,7 @@ from typing import Any, Dict, List, Optional
 from app.db.base import SessionLocal
 from app.models.analyst_pick import AnalystPick
 from app.services import user_entries
-from app.services.odds_service import normalize_team
+from app.services.odds_service import TEAM_ABBR, normalize_team
 from app.services.weekly_projections import normalize_name
 
 logger = logging.getLogger(__name__)
@@ -60,7 +60,18 @@ def _team_key(sport: str):
     if sport == "cfb":
         from app.services.espn_game_predictor import cfb_team_key
         return cfb_team_key
-    return lambda t: normalize_team(t) if t else t
+    return _nfl_team
+
+
+_NFL_FULL_NAMES = {name.upper(): abbr for name, abbr in TEAM_ABBR.items()}
+
+
+def _nfl_team(team: Optional[str]) -> Optional[str]:
+    """The board's abbreviation for a team written as "CHI", "WAS" or
+    "Chicago Bears": a full name never matches a final, which voids the pick."""
+    if not team:
+        return team
+    return _NFL_FULL_NAMES.get(team.strip().upper()) or normalize_team(team)
 
 
 def validate(pick: Dict[str, Any], sport: str = "nfl") -> Dict[str, Any]:
@@ -79,7 +90,7 @@ def validate(pick: Dict[str, Any], sport: str = "nfl") -> Dict[str, Any]:
         team = team or player
     return {
         "analyst": analyst, "segment": pick.get("segment"), "player": player,
-        "team": (normalize_team(team) if sport == "nfl" else team) if team else None, "game": pick.get("game"), "market": market,
+        "team": (_nfl_team(team) if sport == "nfl" else team) if team else None, "game": pick.get("game"), "market": market,
         "side": pick["side"], "line": float(pick["line"]), "line_stated": bool(pick.get("line_stated", True)),
         "price": int(pick["price"]) if pick.get("price") is not None else None,
         "conviction": pick.get("conviction", "bet"), "quote": pick.get("quote"),
@@ -229,9 +240,13 @@ def fill_missing_snapshots() -> int:
 
 
 def _leg(r: AnalystPick) -> Dict[str, Any]:
-    key = _team_key(r.sport) if r.sport == "cfb" else (lambda t: t)
+    key = _team_key(r.sport)
     player = key(r.player) if r.market in ("team_win", "team_spread") else r.player
-    return {"player": player, "team": key(r.team) if r.team else None, "market": r.market, "side": r.side,
+    team = r.team
+    if not team and r.market == "game_total":
+        # The home team finds the game; `player` is it or the whole "A @ B".
+        team = r.player.split(" @ ")[-1]
+    return {"player": player, "team": key(team) if team else None, "market": r.market, "side": r.side,
             "line": r.line, "status": r.status, "actual": r.actual}
 
 

@@ -64,7 +64,39 @@ async def cron_build_board(x_cron_secret: Optional[str] = Header(None, alias="X-
             logger.warning("Cron %s build failed: %s", sport, e)
             out[sport] = {"error": type(e).__name__}
     out["credits_left"] = odds_service.credits_remaining()
+    # After the builds: closing lines are time-sensitive, grading isn't.
+    out["graded"], out["grading_errors"] = await _grade_everything()
     return out
+
+
+async def _grade_everything():
+    """Settle every tracker's finished picks. Without this, grading only ran
+    when someone opened Results, the audit or Shows, and nothing was graded
+    for five weeks (Nov 14 to Dec 22). One failing tracker doesn't stop the
+    others; the workflow fails on any name in the returned error list."""
+    graded: Dict[str, int] = {}
+    errors: List[str] = []
+
+    async def run(name, grade):
+        try:
+            graded[name] = graded.get(name, 0) + await grade()
+        except Exception:  # noqa: BLE001 - report it and grade the rest
+            logger.exception("Cron grading failed: %s", name)
+            if name not in errors:
+                errors.append(name)
+
+    await run("board", grade_pending)
+    try:
+        season, week = await _nfl_week()
+        user_ids = await asyncio.to_thread(user_entries.pending_user_ids)
+    except Exception:  # noqa: BLE001 - the other trackers need the current week
+        logger.exception("Cron grading failed: setup")
+        return graded, errors + ["setup"]
+    await run("tickets", lambda: tracked_entries.grade_pending(season, week))
+    await run("shows", lambda: analyst_picks.grade_pending(season, week))
+    for user_id in user_ids:
+        await run("entries", lambda: user_entries.grade_pending(user_id, season, week))
+    return graded, errors
 
 
 @router.get("/results")

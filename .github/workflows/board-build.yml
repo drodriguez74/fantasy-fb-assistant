@@ -3,7 +3,8 @@ name: Betting board build
 # Builds the Bets board on Render on game days, so every game's props are
 # fetched in the 36h before kickoff and again in the last 2h (the closing
 # line; odds_service.PROP_FETCH_LEAD / PROP_CLOSE_LEAD), and every pick's
-# closing line is stored (betting_tracking.update_closing).
+# closing line is stored (betting_tracking.update_closing). Each run also grades
+# finished picks (free sources), and fails if grading errors.
 #
 # Why: Render's free tier has no scheduler, and the launchd job on the
 # founder's Mac (com.fantasyfootball.board-close) only runs while the Mac is
@@ -61,7 +62,10 @@ jobs:
             cat /tmp/build.json 2>/dev/null || true
             echo
             if [ "$code" = "200" ]; then
-              exit 0
+              # The build worked; a grading error still fails the run so it gets noticed.
+              jq -e '.grading_errors == null or .grading_errors == []' /tmp/build.json > /dev/null && exit 0
+              echo "Grading failed: see grading_errors above and Render's logs."
+              exit 1
             fi
             sleep 30
           done

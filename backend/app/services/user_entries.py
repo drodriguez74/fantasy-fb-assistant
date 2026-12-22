@@ -301,6 +301,11 @@ def _grade_game_leg(leg: Dict[str, Any], finals: Dict[tuple, Any], week_over: bo
     leg["actual"], leg["status"] = actual, leg_outcome(leg["side"], leg["line"], actual)
 
 
+def pending_user_ids() -> List[int]:
+    with SessionLocal() as db:
+        return [uid for (uid,) in db.query(UserEntry.user_id).filter(UserEntry.status == "pending").distinct()]
+
+
 async def grade_pending(user_id: int, current_season: int, current_week: Optional[int]) -> int:
     """Grade pending legs whose game is final (ESPN scoreboard), or every leg
     once the NFL week is over. Network failures leave entries pending."""
