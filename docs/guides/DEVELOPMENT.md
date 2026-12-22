@@ -60,7 +60,7 @@ alembic revision --autogenerate -m "Description of changes"
 # Apply migrations
 alembic upgrade head
 
-# Reset database with fresh sample data
+# Seed sample data (local databases only; refuses a remote DATABASE_URL)
 python -c "from app.db.init_db import init_db; init_db()"
 
 # Check database connection
@@ -77,10 +77,11 @@ db.close()
 
 The application includes these demo accounts:
 
-| Account Type | Email | Password | Description |
+| Account Type | Email | Password from | Description |
 |--------------|-------|----------|-------------|
-| **Admin** | `admin@fantasyfootball.com` | `admin123` | Full system access |
-| **User** | `test@example.com` | `password123` | Regular user account |
+| **Admin** | `admin@fantasyfootball.com` | `SEED_ADMIN_PASSWORD` | Full system access |
+| **User** | `test@example.com` | `SEED_TEST_PASSWORD` | Regular user account |
+If a variable is unset, a random password is generated and printed once.
 
 **Sample data includes:**
 - 4 players (Josh Allen, Christian McCaffrey, Tyreek Hill, Travis Kelce)
@@ -155,7 +156,7 @@ curl -X POST "http://localhost:8000/api/v1/auth/register" \
 # Test login
 curl -X POST "http://localhost:8000/api/v1/auth/token" \
   -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "username=test@example.com&password=password123"
+  -d "username=test@example.com&password=$SEED_TEST_PASSWORD"
 
 # Test protected endpoint (replace YOUR_TOKEN)
 curl -X GET "http://localhost:8000/api/v1/auth/me" \
@@ -243,7 +244,7 @@ python -c "from app.db.init_db import init_db; init_db()"
 **Frontend won't start:**
 ```bash
 # Check Node.js version
-node --version  # Should be 18+
+node --version  # Should be 20.19+ or 22.12+
 npm --version
 
 # Clear and reinstall dependencies

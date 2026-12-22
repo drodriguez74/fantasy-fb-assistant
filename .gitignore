@@ -119,7 +119,10 @@ jspm_packages/
 .DS_Store
 
 # Docker
-.dockerignorebackend/connected_league.json
+.dockerignore
+
+# Old single-user league file: holds live ESPN session cookies, never commit
+backend/connected_league.json
 
 # Claude Code worktree metadata
 .claude/worktrees/

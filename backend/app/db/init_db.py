@@ -1,4 +1,7 @@
 import asyncio
+import os
+import secrets
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 from app.db.base import SessionLocal, engine
 from app.models import User, UserLeague, DraftSession, Player, BlogPost
@@ -9,8 +12,36 @@ import json
 from datetime import datetime
 
 
+# "db" is the docker-compose database service.
+_LOCAL_HOSTS = {None, "", "localhost", "127.0.0.1", "::1", "db"}
+
+
+def require_local_database(url) -> None:
+    """Refuse to seed anything but a local database. Local dev often points
+    DATABASE_URL at the hosted (Supabase) database the live app uses, and
+    seeding creates a superuser there."""
+    parsed = make_url(url)
+    if parsed.get_backend_name() == "sqlite":
+        return
+    # libpq also takes the host from the query string, which overrides the URL's.
+    hosts = {parsed.host, parsed.query.get("host"), parsed.query.get("hostaddr")}
+    if not all(h in _LOCAL_HOSTS or (isinstance(h, str) and h.startswith("/")) for h in hosts):
+        raise RuntimeError(
+            "init_db seeds sample accounts and only runs against a local database; "
+            "DATABASE_URL points at a remote one."
+        )
+
+
+def _seed_password(env_name: str) -> str:
+    """The password for a seeded account: from the environment, else random
+    (printed once). There is deliberately no built-in default."""
+    return os.environ.get(env_name) or secrets.token_urlsafe(12)
+
+
 def init_db() -> None:
     """Initialize database with tables and initial data"""
+    require_local_database(engine.url)
+
     # Import all models to ensure they are registered
     from app.models import Base
     
@@ -23,6 +54,7 @@ def init_db() -> None:
 
 def create_initial_data() -> None:
     """Create initial data for development"""
+    require_local_database(engine.url)
     db = SessionLocal()
     
     try:
@@ -30,25 +62,27 @@ def create_initial_data() -> None:
         superuser = db.query(User).filter(User.email == "admin@fantasyfootball.com").first()
         if not superuser:
             # Create superuser
+            admin_password = _seed_password("SEED_ADMIN_PASSWORD")
             superuser = User(
                 email="admin@fantasyfootball.com",
                 username="admin",
-                hashed_password=get_password_hash("admin123"),
+                hashed_password=get_password_hash(admin_password),
                 full_name="System Administrator",
                 is_active=True,
                 is_verified=True,
                 is_superuser=True
             )
             db.add(superuser)
-            print("✅ Created superuser: admin@fantasyfootball.com / admin123")
+            print(f"✅ Created superuser: admin@fantasyfootball.com / {admin_password}")
         
         # Create test user
         test_user = db.query(User).filter(User.email == "test@example.com").first()
         if not test_user:
+            test_password = _seed_password("SEED_TEST_PASSWORD")
             test_user = User(
                 email="test@example.com",
                 username="testuser",
-                hashed_password=get_password_hash("password123"),
+                hashed_password=get_password_hash(test_password),
                 full_name="Test User",
                 is_active=True,
                 is_verified=True,
@@ -57,7 +91,7 @@ def create_initial_data() -> None:
                 notifications_enabled=True
             )
             db.add(test_user)
-            print("✅ Created test user: test@example.com / password123")
+            print(f"✅ Created test user: test@example.com / {test_password}")
         
         db.commit()
         

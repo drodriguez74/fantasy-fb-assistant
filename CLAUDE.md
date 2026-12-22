@@ -17,7 +17,7 @@ uvicorn app.main:app --reload --port 8000   # dev server -> http://localhost:800
 alembic revision --autogenerate -m "..."    # create migration after model changes
 alembic upgrade head                        # apply migrations
 
-python -c "from app.db.init_db import init_db; init_db()"   # (re)seed sample data
+python -c "from app.db.init_db import init_db; init_db()"   # seed sample data: LOCAL database only (creates a superuser; refuses remote hosts)
 
 pip install -r requirements-dev.txt         # runtime deps + pytest (Render installs requirements.txt only)
 pytest                                      # run all tests
@@ -57,7 +57,7 @@ Models are wired together in `app/models/__init__.py`, which imports every model
 
 `LeagueManagementService` (`app/services/league_management_service.py`) is the entry point for league *analysis* (roster grading, matchups, standings, waiver/trade recommendations bundled into one response) and branches on `league.platform.value.upper()` (compare the resolved `.value`, never the raw `Enum` against a string literal — `UserLeague.platform` is a plain `enum.Enum`, and comparing it directly to `"YAHOO"`/`"ESPN"` is always `False`; this exact bug once made the whole analysis path silently return `{}` for every user). `get_comprehensive_league_analysis` has real Yahoo and ESPN implementations (ESPN since 2026-09-05). Sleeper deliberately returns an honest "not supported for this platform yet" error rather than partial or fake data; building it out is real, tracked future work, not a quick fix.
 
-Per-platform credentials: Sleeper needs none (its data is public); ESPN needs a per-user `SWID`/`espn_s2` cookie pair, saved by `POST /leagues/espn/connect` (ESPN has no OAuth for fantasy); Yahoo needs a per-user OAuth token, saved by `POST /leagues/yahoo/connect`. All are stored on the connecting user's own `UserLeague` row, never on a shared service instance, and every platform service method takes the token or cookies as a parameter.
+Per-platform credentials: Sleeper needs none (its data is public); ESPN needs a per-user `SWID`/`espn_s2` cookie pair, saved by `POST /leagues/espn/connect` (ESPN has no OAuth for fantasy; the lookup routes `/leagues/espn/teams` and `/test-connection` are login-only POSTs so cookies never appear in a URL); Yahoo needs a per-user OAuth token, saved by `POST /leagues/yahoo/connect`. All are stored on the connecting user's own `UserLeague` row, never on a shared service instance, and every platform service method takes the token or cookies as a parameter.
 
 The draft assistant (live and mock draft) was removed on 2026-09-08; Post-Draft Analysis and Draft History were kept on purpose as in-season reports. ESPN exposes no in-progress draft picks to a backend (every competitor reads the draft page with a browser extension), so don't rebuild a live draft feature without that plan.
 

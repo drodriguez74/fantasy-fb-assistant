@@ -100,9 +100,9 @@ Real per-user league connect/management, backed by `UserLeague` rows scoped to `
 **Connect flows (all real, all wired to `LeaguesPage.tsx`):**
 - `GET /leagues/sleeper/teams?league_id=&username=` → lists rosters in a Sleeper league (no auth needed to look up — Sleeper's API is public) and suggests which team is yours if you pass a username.
 - `POST /leagues/sleeper/connect` — auth required. Body `{league_id, team_id?, username?}`. Persists the connection; resolves `team_id` from `username` server-side if omitted.
-- `GET /leagues/espn/teams?league_id=&season=&swid=&espn_s2=` → lists teams in an ESPN league so the user can pick theirs.
+- `POST /leagues/espn/teams` — auth required. Body `{league_id, season?, swid?, espn_s2?}` → lists teams in an ESPN league so the user can pick theirs.
 - `POST /leagues/espn/connect` — auth required. Body `{league_id, season, swid?, espn_s2?, team_id?}`.
-- `GET /leagues/espn/test-connection` — tests without persisting.
+- `POST /leagues/espn/test-connection` — auth required. Same body; tests without persisting. Both are POST so the ESPN cookies never appear in a URL.
 - `POST /leagues/yahoo/connect` — auth required. Body `{authorization_code, redirect_uri}`. Full real OAuth code exchange → fetches the user's real Yahoo leagues → persists one `UserLeague` row per league with real tokens.
 - `GET /leagues/yahoo/auth-url` — builds the Yahoo OAuth URL.
 - `GET /leagues/` — auth required. All of the current user's connected leagues. Verified live (returns `[]` for a fresh user).

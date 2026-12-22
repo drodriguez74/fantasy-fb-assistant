@@ -51,7 +51,7 @@ fantasy-football-assistant/
 
 ### Prerequisites
 - **Python 3.11+** ([Download](https://python.org))
-- **Node.js 18+** ([Download](https://nodejs.org))
+- **Node.js 20.19+ or 22.12+** (CI uses 22) ([Download](https://nodejs.org))
 - **PostgreSQL 14+** (Install via [Homebrew](https://brew.sh): `brew install postgresql`)
 
 ### 1️⃣ Backend Setup
@@ -78,7 +78,8 @@ psql fantasy_football_db -c "ALTER USER fantasy_user PASSWORD 'fantasy_pass';"
 # Run database migrations
 alembic upgrade head
 
-# Initialize with sample data
+# Initialize with sample data (local databases only: it creates a superuser.
+# Set SEED_ADMIN_PASSWORD / SEED_TEST_PASSWORD, or read the printed ones.)
 python -c "from app.db.init_db import init_db; init_db()"
 
 # Start the backend server
@@ -121,7 +122,7 @@ alembic revision --autogenerate -m "Description"
 # Apply migrations
 alembic upgrade head
 
-# Reset database
+# Re-seed sample data (refuses a remote DATABASE_URL)
 python -c "from app.db.init_db import init_db; init_db()"
 
 # Run the tests (isolated SQLite, not your database)

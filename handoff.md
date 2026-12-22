@@ -1,3 +1,17 @@
+# START HERE — Session 29 (2026-12-22): SDLC audit, quick wins
+
+Changes are in the working tree; check `git log` for whether they were committed.
+
+- **ESPN lookups:** `/leagues/espn/teams` and `/test-connection` are now login-only, rate-limited POSTs (cookies in the body). Backend and frontend must deploy together: until Render catches up with Vercel, connecting an ESPN league fails.
+- **Seeding:** `init_db` refuses a non-local database and has no built-in passwords (`SEED_ADMIN_PASSWORD` / `SEED_TEST_PASSWORD`). The hosted database was checked: no seeded accounts.
+- **Repo hygiene:** fixed a fused `.gitignore` line and untracked a local league file. npm advisories cut to build/test-only ones. Stale lines fixed in `memory.md`, `ci.yml`, `README.md`.
+- **Shows:** Action Network bowl preview part 3 (32 picks); five other transcripts skipped (games played).
+
+## Next
+- Founder: sign out of ESPN on all devices, then reconnect the league.
+- Audit short-term list, not started: CI scans and lint, migrations on deploy, logging/error tracking, `/health`, network-free tests, rate-limit client IP, Yahoo OAuth `state`, token revocation.
+- Vitest 5 upgrade (major) clears the remaining critical dev advisories.
+
 # START HERE — Session 28 (2026-11-12): project review, security and cleanup pass
 
 A whole-project review, then every recommendation carried out on branch `cleanup/review-recommendations` (merged to `main` and live in production on 2026-11-12; the founder confirmed login works).

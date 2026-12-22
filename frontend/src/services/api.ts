@@ -104,9 +104,8 @@ export const leagues = {
     api.post('/leagues/yahoo/connect', { authorization_code: authorizationCode }),
   
   testEspnConnection: (leagueId: string, season?: number, swid?: string, espnS2?: string) =>
-    api.get('/leagues/espn/test-connection', { 
-      params: { league_id: leagueId, season, swid, espn_s2: espnS2 } 
-    }),
+    // POST so the ESPN cookies travel in the body, never in a URL.
+    api.post('/leagues/espn/test-connection', { league_id: leagueId, season, swid, espn_s2: espnS2 }),
   
   connectEspn: (leagueId: string, season?: number, swid?: string, espnS2?: string, teamId?: string) =>
     api.post('/leagues/espn/connect', {
@@ -117,9 +116,7 @@ export const leagues = {
       team_id: teamId,
     }),
   getEspnTeams: (leagueId: string, season?: number, swid?: string, espnS2?: string) =>
-    api.get('/leagues/espn/teams', {
-      params: { league_id: leagueId, season, swid, espn_s2: espnS2 }
-    }),
+    api.post('/leagues/espn/teams', { league_id: leagueId, season, swid, espn_s2: espnS2 }),
 
   getSleeperTeams: (leagueId: string, username?: string) =>
     api.get('/leagues/sleeper/teams', {

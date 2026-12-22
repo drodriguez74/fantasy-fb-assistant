@@ -132,7 +132,7 @@ curl -X POST "http://localhost:8000/api/v1/leagues/espn/connect" \
     "team_id": "1"
   }'
 ```
-`swid`/`espn_s2` are optional in the request — omit them for a genuinely public league. They're required for a private one; ESPN returns an auth error from `espn_service_enhanced.connect_league` otherwise, surfaced as a 400. `GET /api/v1/leagues/espn/teams?league_id=...` lets the user pick which team is theirs before connecting (needed for roster/matchup analysis to know "your" team).
+`swid`/`espn_s2` are optional in the request — omit them for a genuinely public league. They're required for a private one; ESPN returns an auth error from `espn_service_enhanced.connect_league` otherwise, surfaced as a 400. `POST /api/v1/leagues/espn/teams` (login required, `league_id` and cookies in the body) lets the user pick which team is theirs before connecting (needed for roster/matchup analysis to know "your" team).
 
 Once connected, `/api/v1/draft/live-draft/start-session` with `platform: "espn"` looks up the stored cookies from your `UserLeague` row automatically — you never pass ESPN credentials to the live-draft endpoints directly.
 

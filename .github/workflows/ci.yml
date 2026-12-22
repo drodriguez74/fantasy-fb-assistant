@@ -2,8 +2,8 @@ name: CI
 
 # Runs the backend tests and the frontend lint, tests and build on every
 # push to any branch (which covers pull requests from this repo). Render
-# deploys main only after these checks pass (render.yaml:
-# autoDeployTrigger: checksPass).
+# deploys main only after these checks pass (set in the Render dashboard;
+# render.yaml is only a record of it).
 on:
   push:
   workflow_dispatch: {}

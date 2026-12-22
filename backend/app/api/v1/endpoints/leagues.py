@@ -3,6 +3,7 @@ from typing import List, Optional, Dict, Any
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from app.api.deps import get_db, get_current_active_user
+from app.core.rate_limit import rate_limit
 from app.models.user import User
 from app.services.yahoo_service import yahoo_service
 from app.services.yahoo_tokens import get_valid_yahoo_token
@@ -209,28 +210,35 @@ class ESPNConnectRequest(BaseModel):
     # Which team in the league is the user's own. Optional so existing
     # callers/tests that don't know it yet still work, but the frontend
     # should always send this after letting the user pick from
-    # GET /espn/teams -- leaving it null blocks every feature (roster
+    # POST /espn/teams -- leaving it null blocks every feature (roster
     # analysis, matchups) that needs to know "your" team.
     team_id: Optional[str] = None
 
-@router.get("/espn/teams")
+class ESPNLookupRequest(BaseModel):
+    """A look at an ESPN league before connecting it. A POST body, not query
+    parameters: espn_s2 is a session cookie and URLs end up in access logs."""
+    league_id: str
+    season: Optional[int] = None
+    swid: Optional[str] = None
+    espn_s2: Optional[str] = None
+
+
+_espn_lookup_limit = Depends(rate_limit("espn-lookup", 30, 300))
+
+
+@router.post("/espn/teams", dependencies=[_espn_lookup_limit])
 async def get_espn_teams(
-    league_id: str = Query(..., description="ESPN league ID"),
-    season: Optional[int] = Query(None, description="Season year"),
-    swid: Optional[str] = Query(None, description="ESPN SWID cookie for private leagues"),
-    espn_s2: Optional[str] = Query(None, description="ESPN espn_s2 cookie for private leagues")
+    request: ESPNLookupRequest,
+    current_user: User = Depends(get_current_active_user),
 ):
     """List the teams in an ESPN league, so the user connecting can pick which one is theirs."""
     try:
         # Default season to current year when not explicitly provided
-        if season is None:
-            season = datetime.utcnow().year
-
         teams = await espn_service_enhanced.get_league_teams(
-            league_id=league_id,
-            season=season,
-            swid=swid,
-            espn_s2=espn_s2
+            league_id=request.league_id,
+            season=request.season or datetime.utcnow().year,
+            swid=request.swid,
+            espn_s2=request.espn_s2
         )
 
         if teams and isinstance(teams, list) and "error" in teams[0]:
@@ -322,27 +330,22 @@ async def connect_espn_league(
         raise HTTPException(status_code=500, detail=f"Failed to connect ESPN league: {str(e)}")
 
 
-@router.get("/espn/test-connection")
+@router.post("/espn/test-connection", dependencies=[_espn_lookup_limit])
 async def test_espn_connection(
-    league_id: str,
-    season: Optional[int] = Query(None, description="Season year"),
-    swid: Optional[str] = Query(None, description="ESPN SWID cookie for private leagues"),
-    espn_s2: Optional[str] = Query(None, description="ESPN espn_s2 cookie for private leagues")
+    request: ESPNLookupRequest,
+    current_user: User = Depends(get_current_active_user),
 ):
     """Test ESPN league connection without storing"""
     try:
-        if season is None:
-            season = datetime.utcnow().year
-
         connection_result = await espn_service_enhanced.connect_league(
-            league_id=league_id,
-            season=season,
-            swid=swid,
-            espn_s2=espn_s2
+            league_id=request.league_id,
+            season=request.season or datetime.utcnow().year,
+            swid=request.swid,
+            espn_s2=request.espn_s2
         )
-        
+
         return connection_result
-        
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to test ESPN connection: {str(e)}")
 

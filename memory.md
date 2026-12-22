@@ -6,15 +6,12 @@ _Cross-session context that isn't project convention (that's CLAUDE.md's job) �
 
 - **Keeper/dynasty leagues: explicitly out of scope.** Founder's words: "i don't care about keeper or dynasty leagues on traditional fantasy ppr ot standard." Product is scoped to traditional redraft PPR/Standard. An agent that had started on keeper-league MVP was stopped mid-read, no code written.
 - **Push alerts: in-app notification center only, not real device push.** True browser/device push (service workers, VAPID keys) was judged too large a first slice for an app with zero existing notification infra. Device push stays explicit future scope. In-app notification center (`notification_service.py`, `Notification` model, navbar bell) is the real MVP and is already built/shipped.
-- **ESPN/Sleeper comprehensive league analysis: deferred, not forgotten.** Only Yahoo has a real `get_comprehensive_league_analysis` implementation; ESPN/Sleeper honestly return "not implemented" rather than fake data. The founder's own league is ESPN, so this gap is felt directly — deferred anyway, by choice, not oversight.
-- **Yahoo/Sleeper roster grading: deferred until connections are testable.** Real grading engine (`grading.py`/`roster_grading.py`) is built and shipped for ESPN only. Wiring Yahoo/Sleeper waits until those platform connections can actually be tested end-to-end, not a code-complexity blocker.
+- **Sleeper comprehensive league analysis: deferred.** Yahoo and ESPN have real `get_comprehensive_league_analysis` implementations; Sleeper returns an honest "not supported for this platform yet".
 - **Gemini as a 3rd AI provider fallback tier**: asked about, deferred. `ai_service.py::_generate_with_fallback` currently has OpenAI↔Anthropic only.
 
-## Known-broken, confirmed via live testing (not "untested" — actually verified broken)
+## Draft assistant (removed 2026-09-08)
 
-- **ESPN live draft data feed is confirmed broken**, verified 2026-08-23 against a real in-progress ESPN draft (round 15/16). Neither the legacy `espn_api`/`fantasy.espn.com` REST path nor ESPN's own modern `lm-api-reads.fantasy.espn.com` `mDraftDetail` view (fetched from inside an authenticated browser session on ESPN's live draft page) ever reflects real picks — both report 0 drafted players throughout a real draft that progressed 190+ picks. `espn_api`'s `_fetch_draft()` has an early-return (`if not draftDetail.drafted: return`) that discards in-progress data. Researched same day: no documented REST/WS fix exists anywhere; every real competitor (FantasyPros, Draft Sharks, Subvertadown, Pick Pulse) solves this via a **browser extension reading the ESPN draft page's DOM**, not a backend API call. That's the real fix — not yet built. Manual "Mark gone" mitigation is shipped and is the current state of the art for this feature.
-- **Sleeper's live-pick feed is architecturally sound** (real, public, non-cached endpoint) — don't lump it in with the ESPN problem above.
-- **Yahoo's live-pick feed has no caching bug, but whether Yahoo exposes in-progress (vs. only post-completion) picks is unverified.** Don't assume it's fine by default — verify against a real in-progress Yahoo draft before trusting it, same rigor as was applied to ESPN.
+- **Don't rebuild a live draft feature without a browser-extension plan.** ESPN exposes no in-progress draft picks to a backend (verified against a real draft, 2026-08-23).
 
 ## Standing capabilities (must keep working, not one-off asks)
 

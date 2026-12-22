@@ -1,6 +1,6 @@
 # Current State
 
-_High-level project status (last updated 2026-11-12, session 28; the START HERE entry in `handoff.md` has the session summary). Read this (with `memory.md`) via `/orient` after `/clear`. Not a task queue — see `handoff.md` for the active task._
+_High-level project status (last updated 2026-12-22, session 29; the START HERE entry in `handoff.md` has the session summary). Read this (with `memory.md`) via `/orient` after `/clear`. Not a task queue — see `handoff.md` for the active task._
 
 ## What this project is
 
@@ -84,3 +84,4 @@ Ranked in-season backlog after the Yahoo parity `/goal` resolves: weekly recap +
 ## Reference docs (all re-verified as of the last docs pass, per CLAUDE.md)
 
 Now organized under `docs/` (moved out of repo root this session): `docs/guides/AUTHENTICATION_GUIDE.md`, `docs/guides/DRAFT_ASSISTANT_GUIDE.md`, `docs/guides/ENHANCED_PLAYER_DATA.md`, `docs/testing/YAHOO_INTEGRATION_TEST.md`, `docs/testing/LIVE_DRAFT_TEST.md`, `docs/guides/API_GUIDE.md`, `docs/guides/STYLE_GUIDE.md`, `docs/audits/DECOMMISSION_TASK_LIST.md` (point-in-time audit — check git log before trusting an item as still-current). `README.md` and `CLAUDE.md` stay at repo root (tool/GitHub convention); `current-state.md`/`handoff.md`/`memory.md` stay at root by choice, for quick access during the `/clear`-resume workflow.
+- [x] **SDLC audit and quick wins (session 29, 2026-12-22)** — ESPN lookup routes login-only POSTs, seed script local-only, repo hygiene and npm fixes, stale docs. Short-term items listed in `handoff.md`.

@@ -109,13 +109,24 @@ def test_espn_teams_endpoint_lists_teams(client, setup_database, monkeypatch):
 
     monkeypatch.setattr(espn_module.espn_service_enhanced, "get_league_teams", fake_get_league_teams)
 
-    r = client.get("/api/v1/leagues/espn/teams", params={"league_id": "12345", "season": 2025})
+    headers = _register_and_login(client, "espnlookup")
+    r = client.post(
+        "/api/v1/leagues/espn/teams",
+        json={"league_id": "12345", "season": 2025},
+        headers=headers,
+    )
     assert r.status_code == 200, r.text
     teams = r.json()["teams"]
     assert teams == [
         {"team_id": "1", "team_name": "Team One", "owner": "Alice"},
         {"team_id": "2", "team_name": "Team Two", "owner": "Bob"},
     ]
+
+
+@pytest.mark.parametrize("path", ["/api/v1/leagues/espn/teams", "/api/v1/leagues/espn/test-connection"])
+def test_espn_lookups_need_a_login_and_never_take_cookies_in_the_url(client, setup_database, path):
+    assert client.post(path, json={"league_id": "12345"}).status_code in (401, 403)
+    assert client.get(path, params={"league_id": "12345", "espn_s2": "secret"}).status_code == 405
 
 
 def test_sleeper_connect_persists_league_and_resolves_team_id(client, setup_database, monkeypatch):
