@@ -25,5 +25,7 @@ USER appuser
 # Expose port (Render injects $PORT at runtime; 8000 is the local default)
 EXPOSE 8000
 
-# Run the application. Render sets $PORT; fall back to 8000 for local `docker run`.
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Apply pending migrations, then run the application. A failed migration stops
+# the start, so Render keeps serving the previous deploy.
+# Render sets $PORT; fall back to 8000 for local `docker run`.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

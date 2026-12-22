@@ -26,7 +26,8 @@ if config.config_file_name is not None:
 # DATABASE_URL (from .env/environment) that the running app itself uses --
 # otherwise migrations always target whatever placeholder is hardcoded in
 # alembic.ini regardless of which database is actually configured.
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# configparser reads "%" as interpolation, and encoded passwords contain it.
+config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace("%", "%%"))
 
 # add your model's MetaData object here
 # for 'autogenerate' support

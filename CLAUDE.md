@@ -41,9 +41,15 @@ npm run preview     # serve production build
 
 `docker-compose.yml` is stale (see `memory.md`): don't use it, and don't fix or delete it without asking the founder. Local dev runs the backend and frontend directly against the Supabase database.
 
+### Logging and migrations
+
+`core/logging_config.py` sets up logging: use `logging.getLogger(__name__)`. The app's loggers run at `LOG_LEVEL` (INFO); the root stays at WARNING because `httpx` logs request URLs at INFO and the Odds API key is in the URL, so don't raise it. Secrets are redacted by pattern, which is a backstop: don't log them in the first place. Every response carries `X-Request-ID`, matching its log lines; unhandled errors and every `HTTPException` of 500 or more are logged with a traceback.
+
+The backend's start command runs `alembic upgrade head` before `uvicorn`, so merging a migration applies it to the real database on deploy. Keep migrations backward compatible (the old instance serves until the new one is up).
+
 ### CI
 
-`.github/workflows/ci.yml` runs `pytest` and the frontend lint, tests and build on every push to any branch. Render deploys `main` only after this workflow passes: Auto-Deploy is set to "After CI Checks Pass" in the Render dashboard (2026-11-12). The live service (`fantasy-fb-assistant`) is not managed by `render.yaml`, so settings and env vars change in the dashboard; the file is a record, kept in step by hand. Vercel deploys on its own but runs the same `tsc -b && vite build`, so a type or build error stops it; lint and vitest failures do not, so keep the run green.
+`.github/workflows/ci.yml` runs `pytest`, `alembic upgrade head` plus `alembic check` on an empty Postgres, and the frontend lint, tests and build on every push to any branch. Render deploys `main` only after this workflow passes: Auto-Deploy is set to "After CI Checks Pass" in the Render dashboard (2026-11-12). The live service (`fantasy-fb-assistant`) is not managed by `render.yaml`, so settings and env vars change in the dashboard; the file is a record, kept in step by hand. Vercel deploys on its own but runs the same `tsc -b && vite build`, so a type or build error stops it; lint and vitest failures do not, so keep the run green.
 
 ## Architecture
 

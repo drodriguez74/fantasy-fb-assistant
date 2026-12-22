@@ -10,6 +10,10 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api/v1"
     
+    # Level for the app's own loggers; libraries stay at WARNING
+    # (app/core/logging_config.py).
+    LOG_LEVEL: str = "INFO"
+
     SECRET_KEY: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8  # 8 days
     

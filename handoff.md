@@ -7,9 +7,11 @@ Changes are in the working tree; check `git log` for whether they were committed
 - **Repo hygiene:** fixed a fused `.gitignore` line and untracked a local league file. npm advisories cut to build/test-only ones. Stale lines fixed in `memory.md`, `ci.yml`, `README.md`.
 - **Shows:** Action Network bowl preview part 3 (32 picks); five other transcripts skipped (games played).
 
+- **Logging and migrations (same day, branch `audit/migrations-logging`; check `git log` for merge):** `core/logging_config.py` (request IDs, redaction, every 5xx logged), backend start runs `alembic upgrade head`, CI `migrations` job. After the deploy, confirm Render's logs show alembic lines (a "Docker Command" set in the dashboard would override the Dockerfile).
+
 ## Next
 - Founder: sign out of ESPN on all devices, then reconnect the league.
-- Audit short-term list, not started: CI scans and lint, migrations on deploy, logging/error tracking, `/health`, network-free tests, rate-limit client IP, Yahoo OAuth `state`, token revocation.
+- Audit short-term list, not started: CI scans and lint, error alerting (Sentry), `/health`, failing cron status, network-free tests, rate-limit client IP, Yahoo OAuth `state`, token revocation.
 - Vitest 5 upgrade (major) clears the remaining critical dev advisories.
 
 # START HERE — Session 28 (2026-11-12): project review, security and cleanup pass

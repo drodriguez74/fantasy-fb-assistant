@@ -13,6 +13,8 @@ from app.core.config import settings
 engine = create_engine(
     settings.DATABASE_URL,
     pool_pre_ping=True,
+    # Keep bound values (cookies, tokens, hashes) out of error messages.
+    hide_parameters=True,
     pool_recycle=300,
     pool_size=3,
     max_overflow=2,

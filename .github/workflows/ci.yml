@@ -34,6 +34,40 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: pytest -q
 
+  # Every deploy runs `alembic upgrade head`, so prove it works from an empty
+  # Postgres and that no model change is missing its migration.
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      SECRET_KEY: ci-only-not-a-real-secret
+      DATABASE_URL: postgresql://postgres:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements.txt
+      # Supabase provides these roles; the row-level-security migration names them.
+      - run: psql "$DATABASE_URL" -c 'create role anon; create role authenticated;'
+      - run: alembic upgrade head
+      - run: alembic check
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 10
