@@ -126,3 +126,14 @@ def test_free_plan_fetches_five_markets_and_no_closing_line(monkeypatch):
 def test_paid_plan_is_the_default():
     from app.core.config import Settings
     assert Settings.model_fields["ODDS_PLAN"].default == "paid"
+
+
+def test_week_comes_from_the_kickoff_date():
+    week = odds_service.nfl_week_of
+    assert week("2026-09-11T00:20:00Z", 2026) == 1          # opener
+    assert week("2026-11-15T21:05:00Z", 2026) == 10         # was filed as 11
+    assert week("2026-11-17T01:15:00Z", 2026) == 10         # Monday night
+    assert week("2026-11-20T01:15:00Z", 2026) == 11         # the next Thursday
+    assert week("2027-01-03T18:00:00Z", 2026) == 17
+    assert week("2026-08-29T16:00:00Z", 2026) is None       # before week 1
+    assert week(None, 2026) is None

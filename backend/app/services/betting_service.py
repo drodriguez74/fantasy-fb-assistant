@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from app.services import betting_model as bm
-from app.services.betting_tracking import fill_keys, record_board
+from app.services.betting_tracking import staked_keys, record_board
 from app.services.espn_projections import fetch_espn_weekly_projections
 from app.services import prizepicks_board
 from app.services.espn_game_predictor import fetch_home_win_probs
@@ -94,7 +94,7 @@ METHOD = (
     "of seven sportsbooks. A prop bet also needs your book's price to be fair or better on the books' own "
     "chance: the model can pick a side but can't override a bad price (those picks go to the watch list). "
     "Game lines: the market is the price; a bet exists only where a book is off the consensus. "
-    "Stakes are quarter-Kelly, capped at 3 units, and only when expected value is at least 3%."
+    "No units on anytime-TD longshots (under a 10% fair chance). Stakes are quarter-Kelly, capped at 3 units, and only when expected value is at least 3%."
 )
 
 _BOARD_TTL_SECONDS = 15 * 60
@@ -449,12 +449,13 @@ def evaluate_player_prop(
         # The market's center: the quoted line whose fair P(over) is closest to 50%.
         market_line = min(fair_over, key=lambda pt: abs(fair_over[pt] - 0.5))
         outlier = bm.projection_outlier(market, mean, market_line=_outlier_center(market, offers, market_line))
-    if outlier:
-        candidates = [{**c, "units": 0.0, "confidence": "none"} for c in candidates]
+    longshot = market == "player_anytime_td" and p_market < bm.TD_MIN_BOOK_PROB
+    if outlier or longshot:
+        candidates = [{**c, "units": 0.0, "confidence": "none", "min_price": None} for c in candidates]
     candidates = [_playable(c) for c in candidates]
     best = _best(candidates)
     # Watch: positive EV that every source agrees with but too small to size.
-    best["watch"] = bool(best["units"] == 0 and best["ev"] > 0 and not outlier and best["model_agrees"]
+    best["watch"] = bool(best["units"] == 0 and best["ev"] > 0 and not outlier and not longshot and best["model_agrees"]
                          and best.get("espn_agrees") is not False)
     # Watch: the worst price at which this side would clear the bar (alerts):
     # 3% EV on our chance and a fair price on the books' (PROP_MIN_BOOK_EV).
@@ -469,6 +470,7 @@ def evaluate_player_prop(
         # Projection far from the market -- most likely a stale projection,
         # so no units (see betting_model.projection_outlier).
         "projection_outlier": outlier,
+        "longshot": longshot,  # never staked or filled (TD_MIN_BOOK_PROB)
         "type": "player_prop",
         "player": player,
         "market": market,
@@ -1078,28 +1080,34 @@ def prizepicks_entries(legs: List[Dict[str, Any]], power: Optional[Dict[int, flo
 
 
 def fill_card(recs: List[Dict[str, Any]], existing: frozenset = frozenset(), kind: Optional[str] = None) -> int:
-    """Top the card up to MIN_CARD_PICKS: when fewer lines are bets, the best
-    remaining ones (lines already filled this week first, then the watch
-    list, then highest EV; never a stale-projection outlier) become "Best
-    available" picks at FILL_UNITS. Mutates recs; returns how many were filled.
-    `kind` overrides the tracked kind (college rows are tracked as cfb_game)."""
-    need = bm.MIN_CARD_PICKS - sum(1 for r in recs if r["units"] > 0)
-    if need <= 0:
-        return 0
+    """Top the week's card up to MIN_CARD_PICKS: when fewer lines are bets,
+    the best remaining ones (lines already staked this week first, then the
+    watch list, then highest EV; never a stale-projection outlier or TD
+    longshot) become "Best available" picks at FILL_UNITS. `existing` is the
+    week's staked lines on record: one that has since kicked off (or left the
+    pool) still counts, so the card isn't refilled with leftovers as games
+    start. Mutates recs; returns how many were filled. `kind` overrides the
+    tracked kind (college rows are tracked as cfb_game)."""
 
     def key(r):
         return (kind or r["type"], r["player"] if r["type"] == "player_prop" else r["game"], r["market"])
 
-    pool = [r for r in recs if r["units"] == 0 and not r.get("projection_outlier")]
+    pool = [r for r in recs if r["units"] == 0 and not r.get("projection_outlier") and not r.get("longshot")]
+    bets = {key(r) for r in recs if r["units"] > 0}
+    kinds = {kind} if kind else {"player_prop", "game"}
+    gone = {k for k in existing if k[0] in kinds} - bets - {key(r) for r in pool}
+    need = bm.MIN_CARD_PICKS - sum(1 for r in recs if r["units"] > 0) - len(gone)
+    if need <= 0:
+        return 0
     pool.sort(key=lambda r: (key(r) not in existing, not r.get("watch"), -r["ev"]))
     for r in pool[:need]:
         r.update(units=bm.FILL_UNITS, confidence="fill", card_fill=True)
     return min(need, len(pool))
 
 
-async def _fill_keys(season: int, week: int) -> frozenset:
+async def _staked_keys(season: int, week: int) -> frozenset:
     try:
-        return frozenset(await asyncio.to_thread(fill_keys, season, week))
+        return frozenset(await asyncio.to_thread(staked_keys, season, week))
     except Exception as e:  # noqa: BLE001 - tracking must never break the board
         logger.warning("Reading card fills failed: %s", e)
         return frozenset()
@@ -1380,13 +1388,13 @@ async def _build_board_now() -> Dict[str, Any]:
     # Only games that haven't kicked off: in-game odds aren't what we'd
     # recommend, and they'd pollute the tracked record. Once this week's are
     # all under way (Monday night), next week's games (odds_service.upcoming_games).
-    games, rolled = odds_service.upcoming_games(await odds_service.get_game_lines(), now)
+    games, _ = odds_service.upcoming_games(await odds_service.get_game_lines(), now)
     state = await sleeper_service.get_nfl_state()
     week = state.get("week") if isinstance(state, dict) else None
     season = int(state.get("season") or now.year) if isinstance(state, dict) else now.year
-    if rolled and week:
-        # Sleeper's week flips mid-week; until then its week is the one in progress.
-        week = int(week) + 1
+    # The games' own dates decide the week: Sleeper's flips mid-week, and
+    # adding 1 to it after Monday night counted the flip twice.
+    week = _board_week(games, season) or week
     try:  # the card's picks for games under way stay visible until they end
         from app.services.betting_tracking import live_picks
         live = await asyncio.to_thread(live_picks, now)
@@ -1500,7 +1508,7 @@ async def _build_board_now() -> Dict[str, Any]:
         for g in games for rec in evaluate_game(g, models.get(g["id"]))
     ]
     combos = [c for g in games for c in [game_combos(g, models.get(g["id"]))] if c]
-    filled = fill_card(player_props + game_props, await _fill_keys(season, int(week)))
+    filled = fill_card(player_props + game_props, await _staked_keys(season, int(week)))
     try:  # pregame weather forecasts, logged for the wind-unders test (game_weather.py)
         from app.services.game_weather import record_forecasts
         await record_forecasts(season, int(week))
@@ -1599,7 +1607,7 @@ CFB_METHOD = (
     "shown for reference but gets no weight: over the 2025 season it carried no information beyond the line. "
     "PrizePicks college props: priced against "
     "the sportsbooks' own lines (FanDuel mostly) -- no player projections exist for college, so a pick only "
-    "rates well when PrizePicks' line is easier than the books'. Stakes are quarter-Kelly, capped at 3 units."
+    "rates well when PrizePicks' line is easier than the books'. No units on anytime-TD longshots (under a 10% fair chance). Stakes are quarter-Kelly, capped at 3 units."
 )
 
 
@@ -1684,6 +1692,12 @@ async def price_cfb_prizepicks(uploaded: Dict[str, Any], games: List[Dict[str, A
             "goblins": ranked("goblin"), "demons": ranked("demon"), "board_lines": board_lines(priced)}
 
 
+def _board_week(games: List[Dict[str, Any]], season: int) -> Optional[int]:
+    """The NFL week of the board's first game; None outside the regular season."""
+    first = min((g.get("commence_time") or "" for g in games), default="")
+    return odds_service.nfl_week_of(first, season) if first else None
+
+
 async def build_cfb_board(force: bool = False) -> Dict[str, Any]:
     """College football board: game lines + combos (ESPN predictor as the
     spread model) and, with an uploaded college PrizePicks board, PrizePicks
@@ -1726,7 +1740,8 @@ async def _build_cfb_board_now() -> Dict[str, Any]:
     state = await sleeper_service.get_nfl_state()
     week = state.get("week") if isinstance(state, dict) else None
     season = int(state.get("season") or now.year) if isinstance(state, dict) else now.year
-    filled = fill_card(game_props, await _fill_keys(season, int(week)) if week else frozenset(), kind="cfb_game")
+    week = _board_week(games, season) or week
+    filled = fill_card(game_props, await _staked_keys(season, int(week)) if week else frozenset(), kind="cfb_game")
     if week:
         try:
             from app.services.betting_tracking import update_closing

@@ -25,7 +25,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.db.base import SessionLocal
 from app.models.bet_pick import BetPick
 from app.services import betting_model as bm
-from app.services.odds_service import normalize_team
+from app.services.odds_service import normalize_team, nfl_week_of
 from app.services.weekly_projections import normalize_name
 
 logger = logging.getLogger(__name__)
@@ -118,13 +118,17 @@ def _row_values(season: int, week: int, r: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def fill_keys(season: int, week: int) -> set:
-    """(kind, subject, market) of lines already tracked as card fills this
-    week, so the card keeps the same "Best available" picks as prices move."""
+def staked_keys(season: int, week: int) -> set:
+    """(kind, subject, market) of this week's lines already tracked with units
+    (bets and card fills), so the card keeps the same "Best available" picks
+    as prices move and doesn't add more once their games start. A row whose
+    kickoff is in another week doesn't count: before 2026-12-22 some Monday
+    night builds filed the finished week's games under the next one."""
     with SessionLocal() as db:
-        rows = db.query(BetPick.kind, BetPick.subject, BetPick.market).filter(
-            BetPick.season == season, BetPick.week == week, BetPick.confidence == "fill").all()
-    return {tuple(r) for r in rows}
+        rows = db.query(BetPick.kind, BetPick.subject, BetPick.market, BetPick.kickoff).filter(
+            BetPick.season == season, BetPick.week == week, BetPick.recommended.is_(True)).all()
+    return {(kind, subject, market) for kind, subject, market, kickoff in rows
+            if kickoff is None or nfl_week_of(kickoff.isoformat(), season) in (week, None)}
 
 
 def record_board(season: int, week: int, rows: Iterable[Dict[str, Any]]) -> int:

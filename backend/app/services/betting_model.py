@@ -47,7 +47,7 @@ import numpy as np
 # Bump it whenever pricing changes. 2026-10-07.3: market-only NFL game lines
 # with key-number spreads, measured correlations, zero-catch and zero-rush
 # games. Rows from before versioning have NULL ("pre-versioning").
-ENGINE_VERSION = "2026-11-09.2"  # .1: ESPN must confirm sportsbook edges; .2: and PrizePicks pairs/entries (pp_value); .3: correlated stacks; .4: college spreads market-only; .5: passing yards normal; .6: PrizePicks far lines shifted along the books' distribution; 2026-10-12.1: passing bets capped at 1u when ESPN projects the other side; .2: part-time players out of most_likely; 2026-10-15.1: 7 more prop markets + the books' alternate lines for PrizePicks goblins/demons; 2026-11-09.1: prop bets need a fair price on the books' own chance (PROP_MIN_BOOK_EV), model-only picks drop to watch; .2: anytime-TD rates x1.30 (TD_RATE_CALIBRATION)
+ENGINE_VERSION = "2026-12-22.1"  # .1: ESPN must confirm sportsbook edges; .2: and PrizePicks pairs/entries (pp_value); .3: correlated stacks; .4: college spreads market-only; .5: passing yards normal; .6: PrizePicks far lines shifted along the books' distribution; 2026-10-12.1: passing bets capped at 1u when ESPN projects the other side; .2: part-time players out of most_likely; 2026-10-15.1: 7 more prop markets + the books' alternate lines for PrizePicks goblins/demons; 2026-11-09.1: prop bets need a fair price on the books' own chance (PROP_MIN_BOOK_EV), model-only picks drop to watch; .2: anytime-TD rates x1.30 (TD_RATE_CALIBRATION); 2026-12-22.1: no units on anytime-TD longshots (TD_MIN_BOOK_PROB), card fills no longer top up after kickoffs
 
 N_SIMS = 20_000
 PROJECTION_ERROR = 0.30      # sd of the true mean around the projection, as a share of it
@@ -68,6 +68,13 @@ UNIT_STEP = 0.5
 # price edge too went +20% in 2025 (n=60, CI spans zero). Model-only picks
 # fall to the watch list, which feeds the 0.5u "Best available" fills.
 PROP_MIN_BOOK_EV = 0.0
+# No units, fills included, on an anytime TD the books give under this chance
+# (engine 2026-12-22.1). A long price at one book passed PROP_MIN_BOOK_EV and
+# looked like value, but it was mostly players unlikely to score: in 2026
+# weeks 10-15, players under 5% fair scored 1.6% of the time vs 3.7% (n=312),
+# and TD fills (typically +4000) went 0 for 9. The cutoff is a judgment call,
+# not a fitted number.
+TD_MIN_BOOK_PROB = 0.10
 # The weekly card always shows at least MIN_CARD_PICKS picks (the founder's
 # call: people bet every week). When fewer bets clear MIN_EV, the best
 # remaining lines fill the card at a flat FILL_UNITS, labeled "Best

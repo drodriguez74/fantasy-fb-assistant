@@ -139,3 +139,19 @@ def test_live_picks_flag_model_only_bets(monkeypatch):
     live = bt.live_picks(datetime(2026, 11, 10, 2, 0, tzinfo=timezone.utc))
     assert [p["model_only"] for p in live] == [True, False, False]
     assert live[2]["card_fill"] and live[0]["player"] == "Ben Yurosek" and live[2]["player"] is None
+
+
+def test_misfiled_rows_do_not_count_against_the_card(monkeypatch):
+    from contextlib import nullcontext
+    from datetime import datetime, timezone
+    from unittest.mock import MagicMock
+
+    from app.services import betting_tracking as bt
+
+    db = MagicMock()
+    db.query.return_value.filter.return_value.all.return_value = [
+        ("game", "SEA @ PHI", "spread", datetime(2026, 12, 20, 18, tzinfo=timezone.utc)),   # week 15's game
+        ("game", "HOU @ PHI", "spread", datetime(2026, 12, 25, 1, tzinfo=timezone.utc)),    # week 16's
+    ]
+    monkeypatch.setattr(bt, "SessionLocal", lambda: nullcontext(db))
+    assert bt.staked_keys(2026, 16) == {("game", "HOU @ PHI", "spread")}

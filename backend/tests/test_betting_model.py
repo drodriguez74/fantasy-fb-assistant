@@ -590,3 +590,33 @@ def test_interception_projection_compared_with_implied_rate():
     assert 0.7 < center < 0.85  # -135/+105 de-vigs to 54% over 0.5, a 0.78 rate
     assert not bm.projection_outlier("player_pass_interceptions", 0.9, market_line=center)
     assert bm.projection_outlier("player_pass_interceptions", 2.0, market_line=center)
+
+
+def test_card_is_not_refilled_once_its_picks_kick_off():
+    from app.services.betting_service import fill_card
+
+    def rec(name, ev, **kw):
+        return {"type": "player_prop", "player": name, "game": "G", "market": "player_rush_yds",
+                "units": 0.0, "confidence": "none", "ev": ev, **kw}
+    # Three fills already on record; their games have started, so they're off the board.
+    staked = frozenset(("player_prop", n, "player_rush_yds") for n in ("A", "B", "C"))
+    assert fill_card([rec("Leftover", 0.5)], staked) == 0
+    # One still on the board keeps its spot; the two that started aren't replaced.
+    recs = [rec("C", -0.02), rec("Leftover", 0.5)]
+    assert fill_card(recs, staked) == 1 and recs[0]["card_fill"] and not recs[1].get("card_fill")
+    # College picks don't count against the NFL card, and longshots never fill it.
+    cfb = frozenset(("cfb_game", n, "spread") for n in ("A", "B", "C"))
+    assert fill_card([rec("Long", 0.9, longshot=True), rec("Ok", 0.01)], cfb) == 1
+
+
+def test_no_units_on_anytime_td_longshots(monkeypatch):
+    from app.services import betting_service as bs
+
+    monkeypatch.setattr(bs, "_is_mine", lambda book: True)
+    offers = {"books": {"hardrockbet": {None: {"Yes": 4000}}}}
+    monkeypatch.setattr(bs, "_td_yes_prices", lambda books: {"hardrockbet": 4000})
+    for p_market, longshot in ((0.05, True), (0.20, False)):
+        monkeypatch.setattr(bs, "_td_market_prob", lambda prices, scale: p_market)
+        rec = bs.evaluate_player_prop("Some Player", "player_anytime_td", offers, 0.26, "seed", espn_projection=0.26)
+        assert rec["longshot"] is longshot
+        assert (rec["units"] == 0) is longshot

@@ -301,6 +301,19 @@ async def get_game_lines(sport: str = NFL) -> List[Dict[str, Any]]:
     return games
 
 
+def nfl_week_of(commence_time: Optional[str], season: int) -> Optional[int]:
+    """The NFL betting week (1-18) a kickoff belongs to, weeks turning over
+    Tuesday 10:00 UTC; week 1 starts the day after Labor Day (the first Monday
+    of September). None outside the regular season."""
+    kickoff = _kickoff(commence_time)
+    if not kickoff:
+        return None
+    labor_day = 1 + (7 - datetime(season, 9, 1).weekday()) % 7
+    opens = datetime(season, 9, labor_day, 10, tzinfo=timezone.utc) + timedelta(days=1)
+    week = (kickoff - opens).days // 7 + 1
+    return week if 1 <= week <= 18 else None
+
+
 def this_week(games: List[Dict[str, Any]], now: datetime) -> List[Dict[str, Any]]:
     cutoff = week_cutoff(now)
     out = []

@@ -1,3 +1,12 @@
+# START HERE — Session 30 (2026-12-22): TD longshots, card fills, week number
+
+Branch `audit/td-fills-week`, engine 2026-12-22.1; check `git log` for whether it was committed and merged. 368 backend tests pass.
+
+- No units on anytime TDs under a 10% fair chance; card fills no longer top up after kickoffs; the week comes from kickoff dates.
+- Rush attempts Under on 2025 lines: the lean replicated (+4.2 points vs fair) but lost 4.2% at Hard Rock (n=233). No rule. BETTING_GUIDE section 9.
+- **Open:** 146 pending NFL game rows in production are filed under the wrong week, each a duplicate of a correct row (15 marked recommended). Not deleted; needs the founder's OK.
+- **Open:** 62 older college picks with no matching final score, not looked into.
+
 # START HERE — Session 29 (2026-12-22): SDLC audit, quick wins
 
 Changes are in the working tree; check `git log` for whether they were committed.
